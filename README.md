@@ -1,10 +1,10 @@
 # Téléinfo sur LilyGO T-Display-S3
 
-**Berry 2.4.2 · Tasmota Téléinfo · écran 320 × 170**
+**Tableau de bord 2.4.2 · Scripts Berry · Écran 320 × 170**
 
 Suivre la puissance, la consommation et le budget Tempo sur l’écran du compteur ou sur un deuxième afficheur. Les deux modes proposent les mêmes huit pages et les mêmes boutons. Seule la provenance des mesures change.
 
-[Installation](#installation) · [Boutons](#boutons) · [Les huit pages](#les-huit-pages) · [Réglages et dépannage](docs/configuration.md)
+[Compatibilité](#compatibilité) · [Installation](#installation) · [Boutons](#boutons) · [Les huit pages](#les-huit-pages) · [Réglages et dépannage](docs/configuration.md)
 
 ## Quel fichier pour quel écran ?
 
@@ -15,9 +15,26 @@ Suivre la puissance, la consommation et le budget Tempo sur l’écran du compte
 
 Le mode **local** lit les événements `Tele#…` de Tasmota. Le script ne s’abonne à aucun topic et ne coupe pas les publications natives, qui restent utilisables par Jeedom et par l’écran distant. Le mode **déporté** s’abonne aux données du compteur sur un broker MQTT commun. Le premier écran n’a pas besoin d’exécuter ce tableau de bord pour que le second fonctionne : il doit publier les bonnes données.
 
+## Compatibilité
+
+Le firmware de référence pour le **LilyGO T-Display-S3** associe [**Tasmota 16.0.0 « Theo »**](https://github.com/arendst/Tasmota/releases/tag/v16.0.0) et **Téléinfo 16.0 de Nicolas Bernaerts**. La version publiée par Flobul le 14 décembre 2026 porte le tag [`Tasmota-v16.0.0-TeleinfoExt-16.0`](https://github.com/Flobul/Tasmota-build-teleinfo-NicolasBernaerts/releases/tag/Tasmota-v16.0.0-TeleinfoExt-16.0).
+
+**Quelle version de Téléinfo ?** Le [commit `f2b78d6`](https://github.com/NicolasBernaerts/tasmota/commit/f2b78d60f80b6c8ae4437ec0ae80296197b9e6e8) s’intitule `v16.2beta6`, mais son fichier [`teleinfo/user_config_override.h`](https://github.com/NicolasBernaerts/tasmota/blob/f2b78d60f80b6c8ae4437ec0ae80296197b9e6e8/teleinfo/user_config_override.h#L261-L263) déclare `EXTENSION_VERSION "16.0"`. C’est cette valeur qui identifie l’extension intégrée au firmware de référence.
+
+- **Local** : le T-Display-S3 raccordé au compteur doit fournir les sections `METER` et `CONTRACT`. Vérifier l’option [**Consommation & Production**](https://github.com/NicolasBernaerts/tasmota/blob/f2b78d60f80b6c8ae4437ec0ae80296197b9e6e8/teleinfo/README.md#L188) (`EnergyConfig meter=1`) côté compteur. La section `ENERGY` seule ne suffit pas.
+- **Déporté** : c’est le compteur qui doit publier ces données. L’afficheur utilise Berry, l’écran et MQTT ; il n’a pas besoin d’une entrée TIC câblée.
+
+**Essais sur matériel.** La réception MQTT, l’affichage, les boutons et la luminosité ont été vérifiés avant la séparation des scripts. Pour comparer votre firmware, voici la ligne de démarrage de l’écran de test :
+
+```text
+TasmoTeleinfoS3 Version 16.0.0(tasmota32)-3.3.12(2026-12-14T12:53:29)
+```
+
+**Tableau de bord 2.4.2.** Les deux modes ont été testés avec Berry 1.1.0, Tasmota simulé et des trames réelles rejouées. Le démarrage de cette version sur carte et la réception locale `Tele#METER` restent à confirmer. Les versions indiquées sont celles des essais, pas des versions minimales. La compatibilité avec Tasmota standard n’a pas été vérifiée.
+
 ## Installation
 
-**Prérequis.** Un T-Display-S3 déjà configuré en paysage, avec Tasmota pour ESP32, Berry, gestionnaire de fichiers, `DisplayText`, `DisplayDimmer` et boutons fonctionnels. Configuration de référence : TasmoTeleinfoS3 16.0.0, Berry 1.1.0, ST7789, `DisplayModel 17`, rotation 2. Ce projet ne flashe pas le firmware et ne modifie ni les GPIO ni le pilote TIC. Le mode local suppose une Téléinfo opérationnelle. Le mode distant exige MQTT. Une horloge locale synchronisée est nécessaire pour les historiques, les horaires et les tarifs.
+**Prérequis.** Un T-Display-S3 déjà configuré en paysage, avec Tasmota pour ESP32, Berry, gestionnaire de fichiers, `DisplayText`, `DisplayDimmer` et boutons fonctionnels. Écran de référence : ST7789, `DisplayModel 17`, rotation 2. Ce projet ne flashe pas le firmware et ne modifie ni les GPIO ni le pilote TIC. Le mode local suppose une Téléinfo opérationnelle. Le mode distant exige MQTT. Une horloge locale synchronisée est nécessaire pour les historiques, les horaires et les tarifs.
 
 1. **Sauvegarder.** Télécharger la configuration Tasmota, l’ancien `autoexec.be`, ses dépendances et les éventuels JSON. Si l’ancien tableau de bord fonctionne déjà, lancer `Event TicSave=1` et attendre `TIC sauvegarde OK` avant de le remplacer. Vérifier `Rule1`, `Rule2` et `Rule3` : retirer uniquement les anciens dessins `DisplayText` concurrents. Le lanceur ne désactive aucune règle.
 2. **Choisir le mode.** Avec les sources du dossier, conserver `var tic_file='tic_local.be'` pour le compteur. Pour l’écran distant, remplacer cette ligne par `var tic_file='tic_mqtt.be'` et vérifier `source` dans `tic_mqtt.be`. Dans les archives d’installation par mode, le lanceur est déjà réglé. Ne pas modifier `var mode`.
