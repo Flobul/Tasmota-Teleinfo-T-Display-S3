@@ -1,0 +1,44 @@
+name: Berry et archives T-Display-S3
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 2'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Préparer la VM et la police du simulateur
+        run: |
+          git init -q "$RUNNER_TEMP/berry"
+          git -C "$RUNNER_TEMP/berry" fetch --depth 1 https://github.com/berry-lang/berry.git 9f6fbc97da31881e12391b1c2812bd0b33500c12
+          git -C "$RUNNER_TEMP/berry" checkout --detach FETCH_HEAD
+          make -C "$RUNNER_TEMP/berry" -j2
+          printf 'BERRY=%s/berry/berry\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          python -m pip install 'Pillow>=11,<14'
+          curl -fsSL --max-time 40 https://raw.githubusercontent.com/adafruit/Adafruit-GFX-Library/1.11.9/glcdfont.c -o "$RUNNER_TEMP/glcdfont.c"
+          printf 'bd6d60ecb9cc350a83f209d7c62de2fe5f6ce3402d5598cde2988b5b44e83e02  %s/glcdfont.c\n' "$RUNNER_TEMP" | sha256sum --check
+      - name: Sources, démarrage, non-régression et galerie
+        run: |
+          python tools/build.py --check
+          python tools/gallery.py "$RUNNER_TEMP/glcdfont.c" --check
+          python tools/build.py --check --dist dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TIC-Display-S3
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

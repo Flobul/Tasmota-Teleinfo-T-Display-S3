@@ -15,15 +15,15 @@ Backlog Sleep 10; SO73 1; SO13 0; SO1 0; SO11 0; ButtonDebounce 50; SO32 40; Dis
 - `DisplayMode 0` réserve l’affichage aux commandes `DisplayText`. Ne pas confondre avec `DisplayModel 17`, le pilote universel déjà configuré. Le lanceur ne change ni le modèle, ni la rotation, ni les broches.
 - `TelePeriod 30` demande une télémétrie périodique toutes les 30 s. C’est un réglage Tasmota global, pas la fréquence de dessin. Si une autre intégration dépend d’une période différente, modifier le lanceur et garder une marge par rapport à `stale_seconds`.
 
-Les options de l’afficheur se changent au début du **script chargé**. Après modification, transférer ce fichier puis redémarrer. Le fichier inutilisé n’a aucun effet.
+Les préférences se placent dans `tic_config.json` à la racine. Sans fichier de configuration, les valeurs intégrées s’appliquent. Un script généré ne doit pas servir de sauvegarde des réglages.
 
 ### Compteur : `tic_local.be`
 
-Les événements `Tele#METER`, `Tele#CONTRACT`, `Tele#TEMPO`, `Tele#ECOWATT` et `Tele#ESP32` alimentent l’écran. `Status 11` complète le diagnostic local. Le script n’importe pas le module MQTT et n’ajoute aucun abonnement. Il ne désactive pas le client MQTT du firmware. Voir encore des publications `tele/…` ou des abonnements natifs `cmnd/…` est donc normal.
+Les événements `Tele#METER`, `Tele#CONTRACT`, `Tele#TEMPO`, `Tele#ECOWATT`, `Tele#CAL`, `Tele#ALERT` et `Tele#ESP32` alimentent l’écran. `Status 11` complète le diagnostic local. Le script n’importe pas le module MQTT et n’ajoute aucun abonnement. Il ne désactive pas le client MQTT du firmware. Voir encore des publications `tele/…` ou des abonnements natifs `cmnd/…` est donc normal.
 
 ### Écran distant : `tic_mqtt.be`
 
-Configurer le broker et ses identifiants dans Tasmota, jamais dans le fichier Berry. Chaque appareil doit avoir une identité MQTT distincte. La variable suivante est le **préfixe publié par le compteur**, pas le topic propre à l’écran :
+Configurer le broker et ses identifiants dans Tasmota, jamais dans le fichier Berry. Chaque appareil doit avoir une identité MQTT distincte. La valeur par défaut suivante est le **préfixe publié par le compteur**, pas le topic propre à l’écran :
 
 ```berry
 var source='tele/teleinfo_E30C90/'
@@ -43,69 +43,92 @@ Conserver le `/` final. En cas de `FullTopic` personnalisé, reprendre exactemen
 
 ## 2. Commandes et préférences
 
-Dans la console **de l’écran à piloter**, exécuter une commande par ligne. Les événements ne réécrivent pas les préférences du fichier.
+Dans la console **de l’écran à piloter**, exécuter une commande par ligne. Les événements ne réécrivent pas les préférences du fichier. `TicUp` et `TicDown` reproduisent les [boutons haut et bas](../README.md#boutons) : `10` pour un appui simple, `11` pour un double et `3` pour un appui long. La navigation manuelle parcourt toute la liste `visible`, indépendamment de la séquence `rotation_pages` du défilement automatique.
 
 | Commande | Effet |
 |---|---|
-| `Event TicPage=1` à `Event TicPage=8` | Afficher la page indiquée et sortir du défilement automatique. |
+| `Event TicPage=1` à `Event TicPage=11` | Afficher la page indiquée et sortir du défilement automatique. |
 | `Event TicUp=10` / `Event TicDown=10` | Page précédente / suivante. |
 | `Event TicUp=11` / `Event TicDown=11` | Retour manuel à l’accueil / bascule du défilement. |
 | `Event TicUp=3` / `Event TicDown=3` | Éclaircir / assombrir de 20 points. |
 | `Event TicNight=0` / `Event TicNight=1` | Suspendre le planning et rétablir le niveau mémorisé si disponible / réappliquer le créneau courant. |
 | `Event TicSave=1` | Demander une sauvegarde dès qu’une tranche valide existe. Vérifier la confirmation dans le journal. |
 | `Event TicTarifs=1` | Demander une actualisation HTTPS, même si le contrôle automatique est désactivé. L’heure doit être valide. |
+| `Event TicZoom=15`, `60`, `360`, `1440` | Puissance : 15 min, 1 h, 6 h ou **24 h**. La prochaine entrée dans la page reprend la durée configurée. |
+| `Event TicCursor=0` à `287` | Lire la courbe de gauche à droite. `Event TicCursor=-1` masque le curseur. |
+| `Event TicHistory=7`, `30`, `12` | Historique : semaine, 30 jours ou 12 mois. |
+| `Event TicView=0`, `1`, `2` | Vue par défaut / détail 1 / détail 2. Essayer page 7 puis vue 2 pour le journal, page 6 puis vue 1 pour la projection. |
 
-### Défilement et luminosité
+### Configuration Web facultative
 
-`auto_mode=false` démarre en manuel. `home_sec=60` et `rotation_sec=10` sont en secondes. `rotation_pages=[1,2,3,4,5,6]` peut devenir `[1,2,1,3,5,8]` pour revoir l’accueil plus souvent. Ne pas ajouter de numéro hors de 1 à 8.
+Sur un réseau de confiance, protéger l’administration de l’appareil avec `WebPassword` avant utilisation. Ne pas exposer l’interface sur Internet. Le tableau de bord utilise le contrôle d’accès de Tasmota : il ne crée ni compte ni mot de passe supplémentaire.
 
-```berry
-var min_light=40
-var night_enabled=true
-var light_plan=[[7,60],[9,100],[19,80],[21,60],[22,40]]
+Dans **Configuration → T-Display S3**, ou en ouvrant `/tic-s3` sur l’adresse du T-Display-S3, utiliser **Pilotage temporaire** pour afficher directement une page, changer le zoom, l’historique, la vue ou déplacer le curseur. Pour revenir à 24 h, choisir 1440 minutes. La tension reste sur 24 h. Ces commandes ne modifient pas le JSON.
+
+Déplier **Réglages au démarrage** pour personnaliser la rotation, les pages, les seuils, le budget, la luminosité et, suivant le mode, la lecture CSV ou le préfixe du compteur. Conserver les crochets des listes. Après **Enregistrer**, attendre la confirmation puis redémarrer manuellement ; le panneau empêche une seconde sauvegarde avant le redémarrage. Pour sauvegarder ou restaurer ses réglages sur ordinateur, télécharger ou redéposer `tic_config.json` par le gestionnaire de fichiers. Ne pas y mettre de secret.
+
+Si le panneau n’apparaît pas, vérifier le mode administrateur, la présence du module Berry `webserver` et le journal (`TIC: Web indisponible` ou `TIC: routes Web indisponibles`). Si un formulaire est refusé, ouvrir la page directement sur l’appareil : l’absence du champ HTTP `Referer` ou un hôte différent bloque la soumission. La console reste disponible sans ce module. Pour retirer le panneau, mettre `"web": false` dans le JSON puis redémarrer.
+
+### Préférences persistantes
+
+Exemple minimal, commun aux deux modes. Adapter l’objectif et la séquence à ses besoins. Les clés absentes reprennent les valeurs par défaut ; les clés inconnues, les chaînes à la place des nombres et les intervalles incohérents font refuser **l’ensemble du fichier**. En cas d’erreur au démarrage, le script essaie `tic_config_b.json`, puis les valeurs intégrées. Un fichier modifié à la main ne crée pas automatiquement de copie de secours.
+
+```json
+{
+  "zoom": 1440,
+  "history": 7,
+  "auto_mode": false,
+  "rotation_pages": [1, 2, 1, 5, 6],
+  "rotation_sec": 10,
+  "home_sec": 60,
+  "budget": 0,
+  "load_kwh": 1,
+  "warn_pct": 80,
+  "danger_pct": 95,
+  "night_enabled": true,
+  "light_plan": [[7,60],[9,100],[19,80],[21,60],[22,40]]
+}
 ```
 
-| Heure locale | 07 h → 09 h | 09 h → 19 h | 19 h → 21 h | 21 h → 22 h | 22 h → 07 h |
-|---|---:|---:|---:|---:|---:|
-| Luminosité | 60 % | 100 % | 80 % | 60 % | 40 % |
+- `visible` : liste des numéros accessibles, sans doublons, commençant par 1. Les onze pages sont autorisées par défaut ; les pages exclusivement Tempo sont retirées pour les autres contrats. `rotation_pages` accepte les répétitions (24 entrées au plus) et ignore les pages masquées ; la séquence intégrée est 1 à 6. `rotation_sec` : 3 à 600 s ; `home_sec` : 5 à 3 600 s. `view` : 0 à 2.
+- `light_plan` : heures locales entières croissantes de 0 à 23, niveaux de 40 à 100 %. Avant le premier créneau, le dernier s’applique. Le réglage manuel reste en place jusqu’au créneau suivant. Ce n’est pas une mesure de lumière ambiante.
+- En déporté uniquement : `"source": "tele/teleinfo_E30C90/"`. Aucun identifiant de connexion dans le JSON. Changer de source impose de sauvegarder les historiques avant redémarrage.
+- `warn_pct` et `danger_pct` : seuils relatifs à la puissance souscrite, 80 et 95 % par défaut, hystérésis de trois points. `PMAX` est un seuil distinct du pic réellement observé. `watts_limits` : quatre seuils croissants pour la couleur des watts. `warn_load`, `warn_danger`, `warn_lost`, `warn_tempo`, `warn_ecowatt` : booléens. Les alertes natives `ALERT` restent indépendantes de ces options. Les six derniers événements restent en mémoire vive ; les barres latérales du bas reprennent la couleur de l’alerte, son texte apparaît sur l’accueil.
+- `stale_seconds` : de 10 à 900 s, 120 s par défaut. Laisser une marge par rapport à la cadence de publication. Les informations RTE expirent après 6 h au maximum ou au changement de date locale. Une prévision seule ne déclenche pas l’alerte « demain rouge ».
 
-Classer les heures entières de 0 à 23 par ordre croissant. Avant la première heure, le dernier créneau s’applique. Le planning attend l’heure Tasmota ; aucun capteur de lumière n’est requis. Un réglage manuel tient jusqu’au changement de créneau. Pour une désactivation durable, régler `night_enabled=false` dans le fichier.
+## 3. Mesures et historiques
 
-### Puissance et alertes
+`W` et `P` sont les totaux ; à défaut, le script additionne les phases disponibles seulement si elles sont toutes présentes. Les seuils triphasés se comparent à la phase la plus chargée. `PW` et `PP` décrivent l’injection ; `PTDAY` en donne le cumul journalier. L’injection n’est ni soustraite des achats ni valorisée au tarif de consommation.
 
-`watts_limits=[500,1000,2000,4000]` colore la puissance **active** `W1` : bleu jusqu’à 500 W, vert jusqu’à 1 000, jaune jusqu’à 2 000, orange jusqu’à 4 000, rouge au-delà. `power_colors=false` désactive ces paliers. `show_marker`, `show_comparison` et `show_hourly` commandent respectivement le dernier point, la comparaison à hier et le coût horaire.
+Les courbes rapides restent en RAM. La puissance sur 24 h combine 288 moyennes de 5 minutes et les pics correspondants. La courbe de tension conserve le dernier relevé de chaque tranche, tandis que les extrêmes du jour utilisent toutes les mesures reçues depuis minuit. Une interruption crée un trou. La comparaison horaire utilise les cumuls proches du début de l’heure, pas le total d’hier. Les valeurs des jours et des mois incomplets ne sont pas extrapolées sur le graphique. Un changement d’heure peut répéter ou supprimer un repère local ; les tranches de puissance utilisent l’UTC.
 
-Les alertes de charge utilisent en revanche la puissance **apparente** : `100 × P1 / PSUB`. L’accueil affiche un seul message à la fois. Sur les autres pages, les traits colorés en bas invitent à revenir à la page 1. Par priorité décroissante :
+Le talon utilise le 20ᵉ percentile des moyennes de cinq minutes de 1 h à 5 h, à partir de 24 tranches renseignées. Il dépend des échantillons reçus. L’extrapolation annuelle utilise le prix moyen observé sur les index du mois, hors abonnement. Les min/max et les alertes ne remplacent pas un appareil de mesure certifié.
 
-1. `TIC ABSENTE` : absence de `W1` depuis `stale_seconds=120` s, ou annonce `Offline` en déporté (`warn_lost`).
-2. `RISQUE` : au moins `danger_pct=95` % (`warn_danger`).
-3. `ECOWATT ROUGE` aujourd’hui (`warn_ecowatt`).
-4. `CHARGE` : au moins `warn_pct=80` % (`warn_load`).
-5. `ECOWATT ORANGE` aujourd’hui (`warn_ecowatt`).
-6. `DEMAIN ROUGE` selon `CONTRACT.tmrw` (`warn_tempo`).
+En MQTT, les paquets horodatés trop anciens, trop en avance ou arrivant dans le désordre sont ignorés. Régler la même heure locale sur les deux appareils. Sans `Time`, notamment pour `LIVE`, seule l’heure de réception est disponible : éviter de conserver des messages de mesures sur le broker. Deux échantillons identiques à moins de 1,2 s d’intervalle ne comptent qu’une fois dans les moyennes.
 
-Ce sont des indications visuelles, sans action sur une sortie. Les données instantanées expirent individuellement. La page 1 lit `CONTRACT.tday`, `CONTRACT.tmrw` et `hour` ; la page 5 lit le calendrier `TEMPO`. Les deux sources peuvent annoncer des couleurs différentes.
+### Contrat et tarifs
 
-## 3. Historique, budget et tarifs
+`kind` vaut `AUTO`, `TEMPO`, `BASE`, `HCHP` ou `EJP`. En cas de tarif non reconnu, vérifier les noms des index. Pour les contrats autres que Tempo, fournir ses propres prix TTC en euros/kWh : `base` (une valeur), `hchp` (HC puis HP) ou `ejp` (normal puis pointe). Une liste vide signifie prix indisponible : la grille Tempo n’est pas utilisée à la place. `budget` est un objectif mensuel en euros, 0 le masque. `load_kwh` indique la quantité d’énergie à comparer. `hours` est une paire d’heures locales `[début HP, début HC]` ; par défaut 6 et 22 pour Tempo, aucune plage supposée pour HP/HC. La comparaison est masquée si l’horaire est inconnu ou contredit la période reçue. Elle ne modélise pas les contrats à plusieurs plages ni une charge à cheval sur plusieurs périodes.
 
-L’affichage est prévu pour les champs monophasés `W1`, `P1`, `U1`, `I1`, `C` et `PSUB` ; il ne somme pas les phases. `TDAY` et `YDAY` sont en Wh. Les tranches sans mesure restent vides. Les sept jours se remplissent progressivement : aucun historique n’est téléchargé depuis Jeedom.
+Pour Tempo, `CONTRACT.color` avec `hour` détermine le prix en cours ; `CAL` peut compléter l’information. `tday` et `tmrw` décrivent les journées du calendrier. Pour imposer une grille manuelle, `tempo` attend six valeurs : HC puis HP de chaque couleur, dans l’ordre bleu, blanc, rouge. `show_hourly` pilote le coût horaire. `include_subscription` vaut `false` par défaut. En l’activant, renseigner `subscription` avec le montant mensuel réel : le forfait intégré ne s’adapte pas automatiquement à la puissance souscrite.
 
-**Budget Tempo.** Les six index entiers en Wh sont `HC BLEU`, `HP BLEU`, `HC BLANC`, `HP BLANC`, `HC ROUGE` et `HP ROUGE`. Pour chaque période, le script multiplie l’écart d’index en kWh par le tarif correspondant. Le relevé initial fixe la référence : un premier démarrage à midi n’inclut pas les heures précédentes dans le coût. À minuit, le dernier relevé complet de la veille sert de limite si les index se suivent dans la même session, à moins de `stale_seconds` d’intervalle. Si une interruption plus longue ou un redémarrage sépare les deux journées, le premier relevé complet du jour devient la nouvelle référence : `HIER` affiche `--` plutôt que d’attribuer toute la consommation manquante à aujourd’hui. Le cumul du mois reste valable si le mois et les index sont continus. Un recul d’index recrée les références. La page 6 est une estimation, pas une facture.
+En l’absence de grille manuelle, `auto_prices` autorise un contrôle HTTPS hebdomadaire pour Tempo, avec une nouvelle tentative au plus tôt six heures après échec. La grille de secours intégrée est datée : vérifier qu’elle correspond au contrat. Le script essaie l’historique EDF_Simulateur_Prix puis API Couleur Tempo, conserve la grille en cas d’échec et utilise les fichiers `tic_tarifs.json` / `tic_tarifs_b.json`. L’appel est synchrone et peut retarder le rafraîchissement. Désactiver cette option pour fonctionner sans accès Internet aux tarifs.
 
-- `include_subscription=false` par défaut. Si activé, mettre `subscription` à son abonnement mensuel en euros. Les totaux incluent alors un prorata calendaire ; les lignes HP/HC et le coût en €/h restent hors abonnement.
-- La grille de départ `rates` suit l’ordre des six index. Le profil de lecture GitHub cible **9 kVA**. Contrôler son contrat avant d’interpréter les montants. La date affichée est la date d’effet, et non le jour du dernier téléchargement.
-- Avec `auto_prices=true`, contrôle chaque minute de l’échéance : mise à jour après 7 jours depuis le dernier succès et nouvelle tentative après 6 h en cas d’échec. Par défaut : historique JSON de JC144 sur GitHub puis API Couleur Tempo (`github_first=true`). Une mise à jour valide préserve les coûts déjà comptés. Si les deux sources échouent, la dernière grille est conservée. `auto_prices=false` coupe les demandes automatiques, pas la lecture du cache.
-- Page 8 : `LOCAL` = grille initiale ou restaurée avec l’historique ; `CACHE` = grille relue dans le cache ; `GITHUB OK` / `API OK` = actualisation réussie ; `ECHEC - GRILLE CONSERVEE` = aucune mise à jour acceptée.
+### Import de l’historique du firmware — mode local uniquement
 
-**Fichiers créés sur l’appareil.** Le premier enregistrement automatique intervient après acquisition et contrôle périodique. Ensuite, les modifications sont enregistrées environ toutes les 30 min, ainsi que lors de certaines mises à jour tarifaires. Deux fichiers alternent ; la copie valide la plus récente est relue au démarrage.
+L’import est **désactivé par défaut**. Ne l’activer que si les CSV à la racine correspondent à ce compteur. Sélectionner **Historique natif → Oui** ou ajouter `"native": true` au JSON. Après redémarrage et synchronisation de l’heure, le script cherche l’année précédente puis l’année en cours. Il lit progressivement les fichiers, sans les modifier ni les renommer. Le journal donne le nombre de lignes retenues (`TIC CSV`). Sur une année complète, l’opération peut prendre plusieurs minutes.
 
-| Usage | Fichiers à conserver |
-|---|---|
-| Historique local | `tic2_LOCAL0.json`, `tic2_LOCAL1.json` |
-| Historique déporté | `tic2_MQTT0.json`, `tic2_MQTT1.json` |
-| Cache des tarifs | `tic_tarifs.json`, `tic_tarifs_b.json` |
+- Un fichier par année : le premier reconnu contenant des lignes valides est utilisé. Modèles recherchés : `teleinfo-<code>-AAAA.csv` avec `BBR`, `TEMPO`, `Tempo`, `TEMPOAP7`, `TempoAP7`, `BASE`, `HC..`, `HCHP`, `HEURESCREUSES`, puis l’ancien `teleinfo-AAAA.csv`. Si plusieurs contrats coexistent, vérifier le fichier retenu avant d’interpréter les résultats. Un autre nom, un format incompatible ou des cumuls hors plage ne sont pas importés.
+- Les index de fin d’heure servent à compléter les cases manquantes de l’historique. Une journée nécessite deux fins de journée consécutives ; aucune estimation à partir d’une ligne isolée. Les relevés du tableau de bord restent prioritaires. Le CSV ne reconstitue pas les mesures de puissance ou de tension sur cinq minutes.
+- Seuls les fichiers `BBR`, `TEMPO` ou `Tempo` à six index cohérents avec les index courants peuvent compléter les références du budget. Les autres servent au total uniquement. Un budget reconstitué utilise la grille disponible, pas une facture historique.
 
-Le mode distant associe aussi son historique au préfixe `source`. **Sauvegarder avant de le changer** : les mêmes noms de fichiers seront réutilisés pour la nouvelle source. Pour restaurer, remettre les deux copies compatibles dans la racine de l’appareil correspondant, puis redémarrer. Ne pas mélanger les compteurs.
+### Reprise et sauvegarde
+
+Une sauvegarde périodique alterne entre `tic3_LOCAL0.json` et `tic3_LOCAL1.json` ou leurs équivalents `tic3_MQTT0.json` et `tic3_MQTT1.json`. Le mode et le préfixe du compteur distant sont contrôlés. À défaut de sauvegarde v3 compatible, le script peut lire une sauvegarde `tic2_…` sans la remplacer. Si l’heure n’est pas encore synchronisée, il attend avant de reprendre les journées et d’écrire la première sauvegarde v3. Les relevés plus récents restent prioritaires. Ne jamais mélanger les fichiers de deux compteurs. Pour revenir en arrière, restaurer l’ancien script, son lanceur et ses propres sauvegardes.
+
+Pour un pic récupéré de la version 2 sans heure précise, le graphique conserve la puissance maximale et indique `PIC --:--` plutôt que d’inventer une heure.
+
+Le budget part des différences entre index. En mode `AUTO`, une fois les premiers index reçus, un changement de contrat nécessite tous les index valides du nouveau contrat. Une trame incomplète ne remet donc pas les compteurs du budget à zéro. Une première observation en cours de journée est marquée partielle. Après rupture, remise à zéro ou changement de journée non observé, le script ne reporte pas tout l’écart d’index sur le nouveau jour. La projection nécessite un début de mois connu et au moins 24 h écoulées. Ce sont des estimations, pas une facture.
 
 ## 4. Dépannage rapide
 
@@ -116,8 +139,8 @@ Le mode distant associe aussi son historique au préfixe `source`. **Sauvegarder
 | `ATTENTE` en local | Regarder si la télémétrie périodique contient `METER.W1`. Un simple `Status 10` ne valide pas le déclenchement de `Tele#METER`. |
 | `OFFLINE` ou `TIC ABSENTE` en déporté | Vérifier le broker, la casse du préfixe, ses droits de lecture, `LWT` et une nouvelle trame `LIVE` ou `SENSOR`. |
 | `--`, historique vide ou luminosité décalée | Vérifier heure, fuseau, NTP, fraîcheur et présence du champ attendu. `--` ne signifie pas zéro. |
-| `ATTENTE INDEX` | Vérifier la présence simultanée des six index entiers dans `CONTRACT`, même lorsque l’un vaut zéro. |
+| `ATTENTE INDEX` | Vérifier la présence simultanée des index entiers du contrat (six pour Tempo) dans `CONTRACT`, même lorsque l’un vaut zéro. |
 | Erreur HTTPS | Vérifier horloge et accès Internet. Contrôler l’état final de la page 8 : une erreur de la première source peut être suivie d’un succès de la seconde. |
-| Double appui ignoré | Vérifier `Sleep`, `SO73`, `SO13`, `SO11`, `ButtonDebounce` et les affectations Button1 / Button2. Tester `Event TicDown=11` pour isoler la navigation du bouton physique. |
+| Les boutons ne répondent pas comme prévu | Vérifier les pages visibles, puis tester `Event TicDown=10` et `Event TicUp=11`. Si la console fonctionne, contrôler `SO73`, `SO13`, `SO11`, `SO32`, `ButtonDebounce` et les affectations Button1 (bas) et Button2 (haut). |
 
 **Validation de cette version.** Tests locaux avec Berry 1.1.0, environnement Tasmota simulé et relecture de trames : chargement des deux modes, navigation, perte de source, historiques, tarifs et horaires. Aucun transfert automatique vers un appareil. Après installation, contrôler le premier relevé, les boutons, le rendu et la reprise de l’historique après redémarrage.
