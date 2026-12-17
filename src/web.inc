@@ -1,6 +1,6 @@
 # T-Display-S3 : extension facultative, en dernier dans le script.
 def tic_web_init()
-  if !cfg.find('web',true) return end
+  if !cfg.find('web',true) print('TIC: Web desactive') return end
   import webserver as w
   var emit=w.content_send
   var zooms=[15,60,360,1440]
@@ -124,14 +124,17 @@ def tic_web_init()
   var pending=false
   def serve(post)
     if w.state() != w.HTTP_ADMIN w.redirect('/') return end
+    # Le controle natif peut refuser un Referer absent sans emettre de reponse.
+    # Rediriger avant ce controle, jamais apres (un 401 peut deja etre parti).
+    var host=w.header('Host')
+    var ref=w.header('Referer')
+    if !host || !ref || !(string.startswith(ref,'http://'+host+'/') || string.startswith(ref,'https://'+host+'/'))
+      if post w.redirect('/') return end
+      if tasmota.get_option(128)==0 w.redirect('/#tic-s3') return end
+    end
     if !w.check_privileged_access() return end
     var msg=''
     if post
-      var host=w.header('Host')
-      var ref=w.header('Referer')
-      if !host || !ref || !(string.startswith(ref,'http://'+host+'/') || string.startswith(ref,'https://'+host+'/'))
-        w.redirect('/') return
-      end
       var op=w.arg('op')
       if op=='save'
         if !pending pending=save_form() end
@@ -160,21 +163,31 @@ def tic_web_init()
         first=true
         w.on('/tic-s3',/->serve(true),w.HTTP_POST)
         self.bound=true
+        print('TIC: Web pret /tic-s3')
       except .. as err
         if first w.remove_route('/tic-s3',w.HTTP_GET) end
         print('TIC: routes Web indisponibles',err)
       end
     end
-    def web_add_config_button()
-      if self.bound && w.state()==w.HTTP_ADMIN
-        w.content_send('<p><form action="/tic-s3"><button>T-Display S3</button></form></p>')
+    # Le serveur peut avoir emis web_add_handler avant le chargement du script.
+    def network_up()
+      if !self.bound && w.state()==w.HTTP_ADMIN && tasmota.is_network_up()
+        self.web_add_handler()
       end
     end
+    def web_add_main_button()
+      if w.state()!=w.HTTP_ADMIN return end
+      # Le rendu de ce menu confirme qu'un serveur traite deja une requete.
+      if !self.bound self.web_add_handler() end
+      if self.bound
+        emit('<form id="tic-s3" action="/tic-s3" method="get"><button>T-Display S3</button></form>')
+      end
+    end
+    def web_add_config_button() self.web_add_main_button() end
   end
   var panel=TicWeb()
   tasmota.add_driver(panel)
-  # Chargement differe : serveur deja demarre ET reseau actif seulement.
-  if w.state()==w.HTTP_ADMIN && tasmota.is_network_up() panel.web_add_handler() end
+  panel.network_up()
 end
 try tic_web_init()
 except .. as err

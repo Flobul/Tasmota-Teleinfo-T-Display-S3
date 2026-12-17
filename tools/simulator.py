@@ -33,21 +33,22 @@ def render(mode):
         if mode == "mqtt":
             (d / "mqtt.be").write_text("return broker\n")
 
-        def execute(src):
+        def execute(src, *, named_globals=False):
             (d / "scene.be").write_text(env + "\n" + src + "\nprint('END OF SCENE')\n")
             result = subprocess.run(
-                [vm, "-s", "scene.be"],
+                [vm, "-s", *(["-g"] if named_globals else []), "scene.be"],
                 cwd=d,
                 timeout=30,
-                check=True,
+                check=False,
                 capture_output=True,
                 text=True,
             )
             if (
-                not result.stdout.rstrip().endswith("END OF SCENE")
+                result.returncode
+                or not result.stdout.rstrip().endswith("END OF SCENE")
                 or "TIC demarrage impossible" in result.stdout
             ):
-                raise RuntimeError(result.stdout[-600:])
+                raise RuntimeError((result.stdout + result.stderr)[-900:])
             return result.stdout
 
         boot = """
@@ -71,5 +72,17 @@ assert(screen('15M'))
 clear_screen() rules['Button1#State'](10) rules['Button2#State'](10)
 assert(screen('24H'))
 """
-        assert "TIC v" in execute(boot)
-        return execute(program + "\n" + (DEMO / "scene.inc").read_text())
+        # Tasmota loads the file separately with strict mode AND named globals.
+        cold = execute(boot, named_globals=True)
+        assert "TIC v" in cold and "TIC historique: sauvegarde 0" in cold
+        scene = (DEMO / "scene.inc").read_text()
+        frames = execute(
+            program + "\n" + scene + "\ncheckpoint() assert(seq==1 && latest!=nil)"
+        )
+        # Reuse the gallery's actual Tempo snapshot in a fresh VM, not a mock restore.
+        warm = execute(
+            boot + "\ncompile('assert(seq==1 && latest!=nil && valid_rates(rates))')()",
+            named_globals=True,
+        )
+        assert "TIC v" in warm and "TIC historique: sauvegarde 1" in warm
+        return frames

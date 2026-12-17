@@ -189,24 +189,6 @@ def tick()
   tasmota.set_timer(1000,tick)
 end
 
-# Initialisation
-restore()
-var baseline=rates
-load_prices()
-var recovered=rates rates=baseline reprice(recovered)
-tasmota.add_rule('Event#TicTarifs',def(v) if str(v)=='1' tasmota.set_timer(100,def() update_prices(true) end) end end)
-
-#@local
-for g:['METER','CONTRACT','TEMPO','ECOWATT','ESP32','CAL','ALERT'] local_group(g) end
-#@end
-#@mqtt
-for k:['LIVE','SENSOR','RTE','LWT','STATE'] mqtt.subscribe(source+k,receive) end
-print('TIC: abonnements demandes',source)
-#@end
-tasmota.add_rule('Button2#State',def(v) page_key(v,-1) end)
-tasmota.add_rule('Button1#State',def(v) page_key(v,1) end)
-tasmota.add_rule('Event#TicUp',def(v) page_key(v,-1) end)
-tasmota.add_rule('Event#TicDown',def(v) page_key(v,1) end)
 def route_event(name,value)
   var n=int(value)
   if str(n) != str(value) return false end
@@ -230,14 +212,39 @@ end
 def bind_event(name)
   tasmota.add_rule('Event#'+name,def(v) route_event(name,str(v)) end)
 end
-for ev:['TicPage','TicZoom','TicHistory','TicCursor','TicView'] bind_event(ev) end
-tasmota.add_rule('Event#TicNight',def(v)
-  if str(v)=='1' || str(v)=='0'
-    last_slot=nil night_enabled=(str(v)=='1')
-    schedule_light()
-  end
-end)
-tasmota.add_rule('Event#TicSave',def(v) if str(v)=='1' checkpoint() end end)
-tasmota.set_timer(1000,tick)
-tasmota.set_timer(2500,draw)
-print('TIC v@VERSION@ @MODE@ : pret')
+
+# Avec les globales nommees de Tasmota, isoler les temporaires et les boucles
+# de demarrage dans une fonction, hors de la table de constantes du script.
+def tic_boot()
+  restore()
+  var baseline=rates
+  load_prices()
+  var recovered=rates
+  rates=baseline
+  reprice(recovered)
+  tasmota.add_rule('Event#TicTarifs',def(v) if str(v)=='1' tasmota.set_timer(100,def() update_prices(true) end) end end)
+
+#@local
+  for g:['METER','CONTRACT','TEMPO','ECOWATT','ESP32','CAL','ALERT'] local_group(g) end
+#@end
+#@mqtt
+  for k:['LIVE','SENSOR','RTE','LWT','STATE'] mqtt.subscribe(source+k,receive) end
+  print('TIC: abonnements demandes',source)
+#@end
+  tasmota.add_rule('Button2#State',def(v) page_key(v,-1) end)
+  tasmota.add_rule('Button1#State',def(v) page_key(v,1) end)
+  tasmota.add_rule('Event#TicUp',def(v) page_key(v,-1) end)
+  tasmota.add_rule('Event#TicDown',def(v) page_key(v,1) end)
+  for ev:['TicPage','TicZoom','TicHistory','TicCursor','TicView'] bind_event(ev) end
+  tasmota.add_rule('Event#TicNight',def(v)
+    if str(v)=='1' || str(v)=='0'
+      last_slot=nil night_enabled=(str(v)=='1')
+      schedule_light()
+    end
+  end)
+  tasmota.add_rule('Event#TicSave',def(v) if str(v)=='1' checkpoint() end end)
+  tasmota.set_timer(1000,tick)
+  tasmota.set_timer(2500,draw)
+  print('TIC v@VERSION@ @MODE@ : pret')
+end
+tic_boot()

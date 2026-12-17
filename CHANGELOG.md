@@ -1,5 +1,10 @@
 # Historique
 
+## Non publié
+
+- Correction du démarrage en LOCAL et MQTT, avec ou sans historique Tempo. Le rétablissement des tarifs et des commandes ne bloque plus l’affichage ni l’accès à `/tic-s3`. Les sauvegardes existantes sont conservées.
+- Sur les deux écrans, accès au panneau T-Display S3 depuis l’accueil et la configuration. Si Tasmota exige une page d’origine, l’ouverture directe renvoie au bouton de l’accueil. Le panneau peut aussi se rendre disponible après une connexion réseau tardive.
+
 ## 3.0.0
 
 - Navigation entre toutes les pages visibles par appui simple. Double appui en haut pour l’accueil, en bas pour activer ou arrêter le défilement automatique. Appui long pour augmenter ou diminuer la luminosité.

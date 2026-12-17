@@ -18,7 +18,9 @@ python3 tools/build.py --check --dist dist
 
 Retirer `--check` sur la galerie pour régénérer les PNG. Le générateur exécute le lanceur et les scripts dans une VM isolée avec des mesures synthétiques, une horloge et des périphériques simulés. Il reconstruit les commandes `DisplayText`, contrôle les coordonnées, la longueur et les 287 segments d’une journée complète, puis compare les pixels. Les tests approfondis de développement restent séparés du dépôt et des archives d’installation.
 
-Le simulateur interprète le sous-ensemble de `DisplayText` utilisé ici, dont les tracés `L`, les rectangles pleins `R` et les rectangles arrondis pleins `U`. La police `f0` est la police classique GFX.[16] Il ne mesure pas les délais de dessin du contrôleur physique.
+Le simulateur lance le vrai `autoexec.be` avec `berry -s -g` (mode strict et globales nommées comme dans Tasmota[16]), d’abord sans historique, puis dans une nouvelle VM avec la sauvegarde Tempo produite par la scène. Ne pas déplacer les temporaires de `tic_boot()` au niveau global : dans ce long script, la lecture des tarifs et l’enregistrement des commandes échouaient avec `-g` mais pas avec `-s` seul.
+
+Le simulateur interprète le sous-ensemble de `DisplayText` utilisé ici, dont les tracés `L`, les rectangles pleins `R` et les rectangles arrondis pleins `U`. La police `f0` est la police classique GFX.[17] Il ne mesure pas les délais de dessin du contrôleur physique.
 
 Le workflow `berry.yml` prépare les archives en tant qu’artefacts sur `main`, proposition de modification, lancement manuel ou contrôle hebdomadaire. Aucun tag, aucune Release, aucune mise à jour automatique de l’appareil. Un contrôle local du fichier YAML ne constitue pas un passage sur GitHub.
 
@@ -32,11 +34,11 @@ Le pilote MQTT de Tasmota réinscrit ses abonnements à la reconnexion. L’affi
 
 Les cumuls sont enregistrés pour l’heure qui vient de se terminer. L’en-tête encode notamment le rang du jour dans l’année et l’heure locale. Le script ne prend pas la ligne d’initialisation sans date pour un relevé de minuit.[3][11]
 
-Le module `webserver` expose notamment `arg_size`, `has_arg` et `header`. Le panneau s’appuie sur les contrôles d’administration et compare les en-têtes HTTP `Host` et `Referer` recueillis par Tasmota pour chaque soumission.[12][13][15]
+Le module `webserver` expose notamment `arg_size`, `has_arg` et `header`. Le panneau s’appuie sur les contrôles d’administration et compare les en-têtes HTTP `Host` et `Referer` recueillis par Tasmota pour chaque soumission. Le firmware Téléinfo remplace le serveur HTTP standard : `HttpCheckPriviledgedAccess()` peut refuser un `Referer` absent sans envoyer de page. Le script redirige alors la navigation vers l’accueil **avant** le contrôle natif. En cas de refus natif, ne pas émettre de seconde réponse : une demande d’authentification peut déjà avoir été envoyée.[12][13][14][15]
 
 ## Intégration des modules
 
-- **Serveur Web** : `src/web.inc` termine les deux scripts, après `web_info()`, `route_event()` et `apply_settings()`. Le pilote enregistre une route GET et une route POST sur `/tic-s3`. En cas de chargement tardif, il tente l’enregistrement si le serveur est déjà en mode administrateur et le réseau actif. L’absence du module ne bloque pas le démarrage du tableau de bord. Aucun second `load()` n’est nécessaire.
+- **Serveur Web** : `src/web.inc` termine les deux scripts, après `web_info()`, `route_event()` et `apply_settings()`. Le pilote enregistre une route GET et une route POST sur `/tic-s3`. L’événement `web_add_handler` peut précéder le chargement différé. Hors de cet événement, le pilote vérifie le serveur et le réseau au chargement et à `network_up`, ou profite du rendu du menu administrateur pour rattraper une inscription manquée. Le drapeau `bound` évite les doublons. Vérifier les deux menus et les accès sans `Referer` après un démarrage à froid.[16] L’absence du module ne bloque pas le démarrage du tableau de bord. Aucun second `load()` n’est nécessaire.
 - **CSV local** : `src/native.inc` est absent du script MQTT. Avec `native` activé, la boucle appelle `native_step()` au plus une fois par seconde, après synchronisation de l’heure. Les lectures sont limitées à 768 octets et 32 lignes par appel. `native_row()` reçoit les cumuls de fin d’heure ; `native_budget()` n’utilise que les références de minuit compatibles. Les fichiers sources sont ouverts en lecture seule. Les limites et les noms acceptés figurent dans [le guide](configuration.md).
 
 ## Essais indispensables sur l’écran de test
@@ -56,5 +58,7 @@ Sauvegarder avant le transfert, puis vérifier : chargement sans erreur Berry, m
 [11] https://raw.githubusercontent.com/NicolasBernaerts/tasmota/f2b78d60f80b6c8ae4437ec0ae80296197b9e6e8/common/support_calendar.ino
 [12] https://raw.githubusercontent.com/arendst/Tasmota/v16.0.0/tasmota/tasmota_xdrv_driver/xdrv_52_3_berry_webserver.ino
 [13] https://raw.githubusercontent.com/arendst/Tasmota/v16.0.0/tasmota/tasmota_xdrv_driver/xdrv_01_9_webserver.ino
+[14] https://raw.githubusercontent.com/NicolasBernaerts/tasmota/f2b78d60f80b6c8ae4437ec0ae80296197b9e6e8/teleinfo/xdrv_01_9_webserver.ino
 [15] https://raw.githubusercontent.com/arendst/Tasmota/v16.0.0/lib/libesp32/berry_tasmota/src/be_webserver_lib.c
-[16] https://tasmota.github.io/docs/Displays — Tasmota — DisplayText, primitives et police
+[16] https://raw.githubusercontent.com/arendst/Tasmota/v16.0.0/tasmota/tasmota_xdrv_driver/xdrv_52_9_berry.ino
+[17] https://tasmota.github.io/docs/Displays — Tasmota — DisplayText, primitives et police

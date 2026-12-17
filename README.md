@@ -30,7 +30,7 @@ Le firmware de référence pour le **LilyGO T-Display-S3** associe [**Tasmota 16
 TasmoTeleinfoS3 Version 16.0.0(tasmota32)-3.3.12(2026-12-14T12:53:29)
 ```
 
-**Tableau de bord 3.0.0.** La version 3.0.0 a été validée sur un ESP32. Les deux modes, local et déporté MQTT, ont aussi été testés avec Berry 1.1.0, Tasmota simulé et des trames réelles rejouées. Les versions indiquées sont celles des essais, pas des versions minimales. La compatibilité avec Tasmota standard n’a pas été vérifiée.
+**Tableau de bord 3.0.0.** La version 3.0.0 a été essayée sur un ESP32. Le panneau Web reste à confirmer sur la carte. Les deux modes, local et déporté MQTT, ont aussi été testés avec Berry 1.1.0, Tasmota simulé et des trames réelles rejouées. Les versions indiquées sont celles des essais, pas des versions minimales. La compatibilité avec Tasmota standard n’a pas été vérifiée.
 
 ## Installation
 
@@ -56,7 +56,7 @@ Les boutons parcourent **toutes les pages visibles** dans les deux modes. Les pa
 
 En mode manuel, le repère est cyan et l’accueil revient après 60 s sans action. En automatique, le repère est vert et le défilement suit la séquence configurée (par défaut, pages 1 à 6 toutes les 10 s). Un appui long ajuste la luminosité entre 40 et 100 %. Relâcher dès que le niveau s’affiche. Les **24 h** correspondent au zoom par défaut de la courbe de puissance, page 2.
 
-**Pour ne pas multiplier les appuis**, ouvrir **Configuration → T-Display S3** (`/tic-s3`) sur l’écran concerné, si le module Web est disponible. Protéger au préalable l’administration Tasmota par mot de passe. Le zoom, le curseur et les vues détaillées sont accessibles ici ou en console. Aucune combinaison de boutons n’a été ajoutée. [Configuration Web et reprise CSV](docs/configuration.md).
+**Zoom, curseur et vues détaillées** : protéger l’administration Tasmota par mot de passe, puis ouvrir l’accueil de l’écran par son adresse IP locale. Une fois le script chargé, actualiser la page et cliquer sur **T-Display S3** (également dans **Configuration**). Ne pas saisir `/tic-s3` dans la barre d’adresse : sans page d’origine, Tasmota peut refuser l’accès. Sans panneau Web, `Event TicZoom=60` dans la console affiche la dernière heure et `Event TicZoom=1440` revient à 24 h. [Accès au panneau et dépannage](docs/configuration.md#configuration-web-facultative).
 
 ## Les onze pages
 

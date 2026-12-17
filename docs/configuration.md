@@ -63,11 +63,20 @@ Dans la console **de l’écran à piloter**, exécuter une commande par ligne. 
 
 Sur un réseau de confiance, protéger l’administration de l’appareil avec `WebPassword` avant utilisation. Ne pas exposer l’interface sur Internet. Le tableau de bord utilise le contrôle d’accès de Tasmota : il ne crée ni compte ni mot de passe supplémentaire.
 
-Dans **Configuration → T-Display S3**, ou en ouvrant `/tic-s3` sur l’adresse du T-Display-S3, utiliser **Pilotage temporaire** pour afficher directement une page, changer le zoom, l’historique, la vue ou déplacer le curseur. Pour revenir à 24 h, choisir 1440 minutes. La tension reste sur 24 h. Ces commandes ne modifient pas le JSON.
+Ouvrir **l’accueil Tasmota du T-Display-S3** en HTTP par son adresse IP locale, en mode administrateur. Pour le mode MQTT, c’est l’adresse de l’afficheur, pas celle du compteur. Attendre le lancement du script, puis actualiser l’accueil et cliquer sur **T-Display S3**. Le même bouton figure sous **Configuration**. Avec la protection d’origine active, une ouverture directe de `/tic-s3` sans `Referer` renvoie vers le bouton de l’accueil ; la version initiale 3.0.0 pouvait rester sans réponse. Ne pas désactiver la protection pour contourner ce refus.
+
+Utiliser **Pilotage temporaire** pour afficher directement une page, changer le zoom, l’historique, la vue ou déplacer le curseur. Pour revenir à 24 h, choisir 1440 minutes. La tension reste sur 24 h. Ces commandes ne modifient pas le JSON.
 
 Déplier **Réglages au démarrage** pour personnaliser la rotation, les pages, les seuils, le budget, la luminosité et, suivant le mode, la lecture CSV ou le préfixe du compteur. Conserver les crochets des listes. Après **Enregistrer**, attendre la confirmation puis redémarrer manuellement ; le panneau empêche une seconde sauvegarde avant le redémarrage. Pour sauvegarder ou restaurer ses réglages sur ordinateur, télécharger ou redéposer `tic_config.json` par le gestionnaire de fichiers. Ne pas y mettre de secret.
 
-Si le panneau n’apparaît pas, vérifier le mode administrateur, la présence du module Berry `webserver` et le journal (`TIC: Web indisponible` ou `TIC: routes Web indisponibles`). Si un formulaire est refusé, ouvrir la page directement sur l’appareil : l’absence du champ HTTP `Referer` ou un hôte différent bloque la soumission. La console reste disponible sans ce module. Pour retirer le panneau, mettre `"web": false` dans le JSON puis redémarrer.
+**Si le panneau ne s’ouvre pas :**
+
+- **« Fichier introuvable » et erreur Berry au démarrage** : si la console indique `unsupported operand type(s) for -: 'real' and 'string'` ou `'string' value is not callable`, le script peut s’être arrêté avant de créer la page. Sauvegarder les fichiers, remplacer uniquement `tic_local.be` ou `tic_mqtt.be` par le script corrigé du même mode et redémarrer. Ne pas supprimer les historiques, les tarifs ni les réglages JSON. `/tic-s3` est une adresse créée par le script, pas un fichier à transférer.
+- **Bouton absent ou erreur 404** : recharger l’accueil après `TIC v3.0.0 LOCAL : pret` ou `TIC v3.0.0 MQTT : pret`. Ce message concerne l’écran. Dans les scripts corrigés, `TIC: Web pret /tic-s3` confirme l’enregistrement des deux routes, pas une requête réussie. `TIC: Web desactive` indique que `"web": false` est actif. En cas de `TIC: Web indisponible` ou `TIC: routes Web indisponibles`, noter l’erreur qui suit.
+- **Page blanche, retour à l’accueil ou `Referer ... denied`** : repartir de l’accueil et cliquer sur le bouton dans le même onglet. Éviter les favoris pointant vers le panneau et les alias de serveur. Une soumission sans en-tête `Referer` ou provenant d’un autre hôte ne modifie aucun réglage.
+- **Diagnostic sans modification** : dans la console Tasmota, saisir `Br import webserver as w; print(w.state(), w.HTTP_ADMIN, tasmota.is_network_up(), tasmota.get_option(128))`. Les deux premières valeurs doivent être égales pour le mode administrateur, la troisième indique si le réseau est actif. La dernière vaut `0` quand le contrôle de provenance est actif. Une erreur d’import signale un problème de disponibilité du module Berry `webserver`. Ne pas recharger le script à la main.
+
+La console reste disponible sans ce module. Pour retirer le panneau, mettre `"web": false` dans le JSON puis redémarrer.
 
 ### Préférences persistantes
 
